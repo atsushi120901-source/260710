@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 /* =========================================================
    NEON CITY 2088 — オープンワールド未来都市探索ゲーム
+   〜 黄昏のサンセット・シティ 〜
    ========================================================= */
 
 // ---------- 基本設定 ----------
@@ -14,23 +15,103 @@ CITY.cell = CITY.blockSize + CITY.roadWidth;
 CITY.half = CITY.blocks * CITY.cell / 2;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050510);
-scene.fog = new THREE.FogExp2(0x0a0a22, 0.0028);
+// 夕暮れの霞 — 遠景がオレンジのもやに溶ける
+scene.fog = new THREE.FogExp2(0xd08a5f, 0.0016);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2000);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 3000);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.1;
 document.getElementById('app').appendChild(renderer.domElement);
 
+// ---------- 太陽の方向（低い西日） ----------
+const SUN_DIR = new THREE.Vector3(-0.55, 0.10, -0.80).normalize();
+
+// ---------- 空：夕焼けドーム ----------
+function makeSkyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 1024;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 1024);
+  grad.addColorStop(0.00, '#2e3a5e'); // 天頂：くすんだ青
+  grad.addColorStop(0.35, '#6e5a78'); // 紫がかった中空
+  grad.addColorStop(0.52, '#a06a70');
+  grad.addColorStop(0.62, '#cf7a5a');
+  grad.addColorStop(0.72, '#ff9b4e'); // 夕焼けのオレンジ
+  grad.addColorStop(0.80, '#ffbd6e'); // 地平線近くの明るい帯
+  grad.addColorStop(0.86, '#ff9e4a');
+  grad.addColorStop(1.00, '#5a3226'); // 地平線下
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 1024);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const skyGeo = new THREE.SphereGeometry(1500, 32, 24);
+const skyMat = new THREE.MeshBasicMaterial({ map: makeSkyTexture(), side: THREE.BackSide, fog: false });
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// 太陽本体とグロー
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0.0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.18, 'rgba(255,225,175,0.85)');
+  grad.addColorStop(0.5, 'rgba(255,165,85,0.28)');
+  grad.addColorStop(1.0, 'rgba(255,140,60,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+{
+  const glowTex = makeGlowTexture();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  }));
+  halo.scale.set(1100, 1100, 1);
+  halo.position.copy(SUN_DIR).multiplyScalar(1350);
+  scene.add(halo);
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xfff2d0, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  }));
+  core.scale.set(320, 320, 1);
+  core.position.copy(SUN_DIR).multiplyScalar(1340);
+  scene.add(core);
+}
+
+// ---------- 環境マップ（ガラスのビルが夕焼けを反射する） ----------
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(skyGeo, skyMat.clone()));
+  const envSun = new THREE.Mesh(
+    new THREE.SphereGeometry(70, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffe8c0 })
+  );
+  envSun.position.copy(SUN_DIR).multiplyScalar(1200);
+  envScene.add(envSun);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+
 // ---------- ライティング ----------
-scene.add(new THREE.HemisphereLight(0x3355aa, 0x0a0618, 0.55));
-const moon = new THREE.DirectionalLight(0x8899ff, 0.35);
-moon.position.set(-200, 400, -100);
-scene.add(moon);
-const playerLight = new THREE.PointLight(0x66ccff, 1.4, 45, 1.8);
+scene.add(new THREE.HemisphereLight(0xc09a90, 0x352a34, 0.85));
+const sun = new THREE.DirectionalLight(0xffa054, 2.4);
+sun.position.copy(SUN_DIR).multiplyScalar(600);
+scene.add(sun);
+// 反対側からの弱い照り返し（日陰面が黒く潰れないように）
+const bounce = new THREE.DirectionalLight(0x9a6a7a, 0.5);
+bounce.position.set(-SUN_DIR.x, 0.3, -SUN_DIR.z).multiplyScalar(600);
+scene.add(bounce);
+const playerLight = new THREE.PointLight(0xffcc88, 0.8, 40, 1.8);
 scene.add(playerLight);
 
 // ---------- テクスチャ生成（Canvas製・外部アセット不要） ----------
@@ -38,14 +119,14 @@ function makeWindowTexture(hue) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#05060d';
+  g.fillStyle = '#0a0a10';
   g.fillRect(0, 0, 128, 256);
   for (let y = 4; y < 252; y += 12) {
     for (let x = 4; x < 124; x += 10) {
-      if (Math.random() < 0.55) {
+      if (Math.random() < 0.45) {
         const lit = Math.random();
-        const l = lit > 0.75 ? 65 : 40;
-        g.fillStyle = `hsl(${hue + (Math.random() * 24 - 12)}, 95%, ${l}%)`;
+        const l = lit > 0.75 ? 62 : 38;
+        g.fillStyle = `hsl(${hue + (Math.random() * 24 - 12)}, 90%, ${l}%)`;
         g.fillRect(x, y, 6, 8);
       }
     }
@@ -61,16 +142,16 @@ function makeRoadTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#07070f';
+  g.fillStyle = '#1a161c';
   g.fillRect(0, 0, 256, 256);
-  // センターの発光ライン
-  g.strokeStyle = 'rgba(0,234,255,0.9)';
+  // センターの発光ライン（琥珀色の LED ストリップ）
+  g.strokeStyle = 'rgba(255,205,140,0.95)';
   g.lineWidth = 4;
   g.setLineDash([26, 22]);
   g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.stroke();
   // 路肩ライン
   g.setLineDash([]);
-  g.strokeStyle = 'rgba(255,61,242,0.55)';
+  g.strokeStyle = 'rgba(255,130,58,0.6)';
   g.lineWidth = 3;
   g.beginPath(); g.moveTo(10, 0); g.lineTo(10, 256); g.stroke();
   g.beginPath(); g.moveTo(246, 0); g.lineTo(246, 256); g.stroke();
@@ -89,7 +170,7 @@ function makeBillboardTexture(lines, hue) {
   let frame = 0;
   function draw() {
     frame++;
-    g.fillStyle = 'rgba(3,5,16,1)';
+    g.fillStyle = 'rgba(6,4,14,1)';
     g.fillRect(0, 0, 512, 256);
     const grad = g.createLinearGradient(0, 0, 512, 256);
     grad.addColorStop(0, `hsla(${hue},100%,55%,0.18)`);
@@ -116,14 +197,41 @@ function makeBillboardTexture(lines, hue) {
   return { texture: t, draw };
 }
 
-// ---------- 地面 ----------
+// 縦型ホロ・パイロン用テクスチャ（紫の広告柱）
+function makePylonTexture(hue) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, `hsla(${hue},95%,60%,0.85)`);
+  grad.addColorStop(0.5, `hsla(${hue + 30},95%,55%,0.6)`);
+  grad.addColorStop(1, `hsla(${hue},95%,60%,0.85)`);
+  g.fillStyle = 'rgba(12,6,26,0.9)';
+  g.fillRect(0, 0, 128, 512);
+  g.strokeStyle = `hsla(${hue},100%,65%,0.95)`;
+  g.lineWidth = 5;
+  g.strokeRect(4, 4, 120, 504);
+  // グリフ風のブロック
+  for (let y = 22; y < 490; y += 34) {
+    if (Math.random() < 0.8) {
+      g.fillStyle = grad;
+      const w = 40 + Math.random() * 60;
+      g.fillRect(64 - w / 2, y, w, 20);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---------- 地面（濡れた石畳 — 夕焼けを鈍く反射） ----------
 {
   const groundTex = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#0a0a14'; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(30,50,90,0.5)'; g.lineWidth = 1;
+    g.fillStyle = '#15151c'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(60,55,70,0.55)'; g.lineWidth = 1;
     g.strokeRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -132,7 +240,7 @@ function makeBillboardTexture(lines, hue) {
   })();
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(4000, 4000),
-    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.3, metalness: 0.55, envMapIntensity: 1.6 })
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -142,8 +250,8 @@ function makeBillboardTexture(lines, hue) {
 {
   const roadTex = makeRoadTexture();
   const roadMat = new THREE.MeshStandardMaterial({
-    map: roadTex, emissive: 0xffffff, emissiveMap: roadTex, emissiveIntensity: 0.55,
-    roughness: 0.6, metalness: 0.4,
+    map: roadTex, emissive: 0xffffff, emissiveMap: roadTex, emissiveIntensity: 0.8,
+    roughness: 0.25, metalness: 0.5, envMapIntensity: 1.6,
   });
   const span = CITY.blocks * CITY.cell + CITY.roadWidth;
   for (let i = 0; i <= CITY.blocks; i++) {
@@ -169,16 +277,16 @@ function makeBillboardTexture(lines, hue) {
   }
 }
 
-// ---------- ビル群（インスタンシング & 衝突判定用 AABB） ----------
+// ---------- ビル群（夕日を反射するガラスタワー） ----------
 const colliders = []; // { minX, maxX, minZ, maxZ, height }
 const buildingData = []; // ミニマップ用
 
 {
   const themes = [
-    { hue: 190, color: 0x1a2740 }, // シアン
-    { hue: 300, color: 0x2a1638 }, // マゼンタ
-    { hue: 35,  color: 0x30220f }, // アンバー
-    { hue: 220, color: 0x141c3a }, // ブルー
+    { hue: 30,  color: 0x3a3230 }, // アンバー
+    { hue: 15,  color: 0x3c2c24 }, // オレンジ
+    { hue: 200, color: 0x2c3440 }, // 青（アクセント）
+    { hue: 270, color: 0x322a40 }, // 紫
   ];
   const rng = mulberry32(20880710);
   const perTheme = themes.map(() => []);
@@ -217,9 +325,10 @@ const buildingData = []; // ミニマップ用
   themes.forEach((th, ti) => {
     const list = perTheme[ti];
     const tex = makeWindowTexture(th.hue);
+    // metalness 高め + roughness 低めで環境マップ（夕焼け）を強く反射
     const mat = new THREE.MeshStandardMaterial({
-      color: th.color, roughness: 0.55, metalness: 0.65,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.35, map: tex,
+      color: th.color, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.5,
+      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.9, map: tex,
     });
     const mesh = new THREE.InstancedMesh(boxGeo, mat, list.length);
     list.forEach((b, i) => {
@@ -246,8 +355,8 @@ let towerGroup;
     const seg = new THREE.Mesh(
       new THREE.BoxGeometry(s, 20, s),
       new THREE.MeshStandardMaterial({
-        color: 0x101830, roughness: 0.35, metalness: 0.85,
-        emissive: 0x00eaff, emissiveIntensity: 0.12 + i * 0.02,
+        color: 0x2a2530, roughness: 0.2, metalness: 0.95,
+        emissive: 0xffa050, emissiveIntensity: 0.08 + i * 0.015,
       })
     );
     seg.position.y = 10 + i * 20;
@@ -255,7 +364,7 @@ let towerGroup;
     group.add(seg);
     const edge = new THREE.LineSegments(
       new THREE.EdgesGeometry(seg.geometry),
-      new THREE.LineBasicMaterial({ color: 0x00eaff, transparent: true, opacity: 0.85 })
+      new THREE.LineBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.8 })
     );
     edge.position.copy(seg.position);
     edge.rotation.copy(seg.rotation);
@@ -281,16 +390,69 @@ let towerGroup;
   towerGroup = group; // メインループでゆっくり回転させる
 }
 
+// ---------- 高架ハイウェイ（巨大な柱に支えられた空中道路） ----------
+const highwayLanes = []; // ライトトレイル用レーン
+{
+  const hwSpan = CITY.blocks * CITY.cell + 260;
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x232830, roughness: 0.45, metalness: 0.6 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.6, metalness: 0.5 });
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0xffb060 });
+  const highways = [
+    { axis: 'x', offset: -190, y: 30 },
+    { axis: 'z', offset: 152, y: 44 },
+    { axis: 'x', offset: 266, y: 38 },
+  ];
+  for (const hw of highways) {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(hwSpan, 1.4, 18), deckMat);
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(hwSpan, 0.3, 0.6), stripMat);
+    const s2 = s1.clone();
+    if (hw.axis === 'x') {
+      deck.position.set(0, hw.y, hw.offset);
+      s1.position.set(0, hw.y + 0.85, hw.offset - 8.6);
+      s2.position.set(0, hw.y + 0.85, hw.offset + 8.6);
+    } else {
+      deck.rotation.y = Math.PI / 2;
+      s1.rotation.y = s2.rotation.y = Math.PI / 2;
+      deck.position.set(hw.offset, hw.y, 0);
+      s1.position.set(hw.offset - 8.6, hw.y + 0.85, 0);
+      s2.position.set(hw.offset + 8.6, hw.y + 0.85, 0);
+    }
+    scene.add(deck, s1, s2);
+
+    // 支柱
+    const positions = [];
+    for (let p = -hwSpan / 2 + 40; p <= hwSpan / 2 - 40; p += 76) positions.push(p);
+    const pillarGeo = new THREE.CylinderGeometry(2.2, 2.8, hw.y, 10);
+    const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, positions.length);
+    const d = new THREE.Object3D();
+    positions.forEach((p, i) => {
+      const x = hw.axis === 'x' ? p : hw.offset;
+      const z = hw.axis === 'x' ? hw.offset : p;
+      d.position.set(x, hw.y / 2, z);
+      d.updateMatrix();
+      pillars.setMatrixAt(i, d.matrix);
+      colliders.push({ minX: x - 2.8, maxX: x + 2.8, minZ: z - 2.8, maxZ: z + 2.8, height: hw.y });
+    });
+    scene.add(pillars);
+
+    // トレイル用レーン（上下線）
+    highwayLanes.push(
+      { axis: hw.axis, lane: hw.offset - 4, alt: hw.y + 1.2 },
+      { axis: hw.axis, lane: hw.offset + 4, alt: hw.y + 1.2 },
+    );
+  }
+}
+
 // ---------- ホログラム看板 ----------
 const billboards = [];
 {
   const ads = [
-    { lines: ['NEO-TOKYO', 'AIRLINES'], hue: 190 },
+    { lines: ['NEO-TOKYO', 'AIRLINES'], hue: 265 },
     { lines: ['サイバー', 'ラーメン 2088'], hue: 330 },
-    { lines: ['QUANTUM', 'ENERGY'], hue: 55 },
-    { lines: ['ホロ・シネマ', 'OPEN 24H'], hue: 265 },
-    { lines: ['SKYNET', 'TAXI ★★★'], hue: 140 },
-    { lines: ['月面ツアー', '受付中'], hue: 20 },
+    { lines: ['QUANTUM', 'ENERGY'], hue: 25 },
+    { lines: ['ホロ・シネマ', 'OPEN 24H'], hue: 285 },
+    { lines: ['SKYNET', 'TAXI ★★★'], hue: 200 },
+    { lines: ['月面ツアー', '受付中'], hue: 320 },
   ];
   const rng = mulberry32(777);
   // 高いビルの側面に貼る
@@ -317,12 +479,35 @@ const billboards = [];
   });
 }
 
+// ---------- ホロ・パイロン（街角に立つ縦型ネオン広告柱） ----------
+{
+  const rng = mulberry32(2025);
+  const texA = makePylonTexture(275); // 紫
+  const texB = makePylonTexture(310); // マゼンタ
+  const texC = makePylonTexture(210); // 青
+  const texs = [texA, texB, texC];
+  for (let k = 0; k < 20; k++) {
+    const i = 1 + Math.floor(rng() * (CITY.blocks - 1));
+    const j = 1 + Math.floor(rng() * (CITY.blocks - 1));
+    const x = -CITY.half + i * CITY.cell - CITY.roadWidth / 2 + (rng() < 0.5 ? -11 : 11);
+    const z = -CITY.half + j * CITY.cell - CITY.roadWidth / 2 + (rng() - 0.5) * 30;
+    const mat = new THREE.MeshBasicMaterial({
+      map: texs[k % 3], transparent: true, opacity: 0.7, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const pylon = new THREE.Mesh(new THREE.PlaneGeometry(4, 20), mat);
+    pylon.position.set(x, 12, z);
+    if (rng() < 0.5) pylon.rotation.y = Math.PI / 2;
+    scene.add(pylon);
+  }
+}
+
 // ---------- 街灯 ----------
 {
   const poleGeo = new THREE.CylinderGeometry(0.15, 0.2, 7, 6);
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x223, roughness: .7 });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: .7 });
   const lampGeo = new THREE.SphereGeometry(0.45, 8, 8);
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0x9fdcff });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd9a8 });
   const poles = [];
   for (let i = 0; i <= CITY.blocks; i += 2) {
     for (let j = 0; j <= CITY.blocks; j += 2) {
@@ -349,7 +534,7 @@ let carMeshRef;
 {
   const rng = mulberry32(1234);
   const carGeo = new THREE.BoxGeometry(1.6, 0.5, 3.4);
-  const colors = [0x00eaff, 0xff3df2, 0xffd24a, 0x7dff6a, 0xff6a4a];
+  const colors = [0xff4a3a, 0xffd24a, 0xff3df2, 0x8a6aff, 0xffa050];
   const N = 90;
   const carMesh = new THREE.InstancedMesh(
     carGeo,
@@ -375,7 +560,49 @@ let carMeshRef;
   carMeshRef = carMesh;
 }
 
-// ---------- 浮遊パーティクル（空気中の光の粒） ----------
+// ---------- ライトトレイル（地上と高架を流れる車の光跡） ----------
+const trails = [];
+let trailMeshRef;
+{
+  const rng = mulberry32(31337);
+  const N = 90;
+  const geo = new THREE.BoxGeometry(0.5, 0.12, 16);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, N);
+  const colAttr = new Float32Array(N * 3);
+
+  // 地上レーン + 高架レーン
+  const lanes = [];
+  for (let i = 0; i <= CITY.blocks; i++) {
+    const p = -CITY.half + i * CITY.cell - CITY.roadWidth / 2;
+    lanes.push({ axis: 'x', lane: p, alt: 0.25 }, { axis: 'z', lane: p, alt: 0.25 });
+  }
+  lanes.push(...highwayLanes);
+
+  const headColor = new THREE.Color(0xffd9a8); // ヘッドライト（琥珀）
+  const tailColor = new THREE.Color(0xff3524); // テールランプ（赤）
+  for (let i = 0; i < N; i++) {
+    const ln = lanes[Math.floor(rng() * lanes.length)];
+    const dirPos = rng() < 0.5;
+    const c = dirPos ? headColor : tailColor;
+    colAttr[i * 3] = c.r; colAttr[i * 3 + 1] = c.g; colAttr[i * 3 + 2] = c.b;
+    trails.push({
+      axis: ln.axis,
+      lane: ln.lane + (dirPos ? -3.5 : 3.5) + (rng() - 0.5) * 2,
+      alt: ln.alt,
+      speed: (30 + rng() * 55) * (dirPos ? 1 : -1),
+      pos: (rng() * 2 - 1) * CITY.half,
+    });
+  }
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(colAttr, 3);
+  scene.add(mesh);
+  trailMeshRef = mesh;
+}
+
+// ---------- 浮遊パーティクル（夕焼けに舞う光の粒） ----------
 let particleMesh;
 {
   const N = 900;
@@ -389,29 +616,10 @@ let particleMesh;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   particleMesh = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: 0x6fd9ff, size: 0.6, transparent: true, opacity: 0.55,
+    color: 0xffc080, size: 0.6, transparent: true, opacity: 0.5,
     blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   scene.add(particleMesh);
-}
-
-// ---------- 星空 ----------
-{
-  const N = 1500;
-  const pos = new Float32Array(N * 3);
-  const rng = mulberry32(555);
-  for (let i = 0; i < N; i++) {
-    const th = rng() * Math.PI * 2, ph = rng() * Math.PI * 0.5;
-    const r = 1500;
-    pos[i * 3] = r * Math.cos(th) * Math.cos(ph);
-    pos[i * 3 + 1] = r * Math.sin(ph) + 50;
-    pos[i * 3 + 2] = r * Math.sin(th) * Math.cos(ph);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
-    color: 0xbcd4ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.8,
-  })));
 }
 
 // ---------- プレイヤー ----------
@@ -642,12 +850,12 @@ const mmCanvas = document.getElementById('minimap-canvas');
 const mmCtx = mmCanvas.getContext('2d');
 function drawMinimap() {
   const S = 336, range = 320;
-  mmCtx.fillStyle = 'rgba(4,8,20,1)';
+  mmCtx.fillStyle = 'rgba(16,10,10,1)';
   mmCtx.fillRect(0, 0, S, S);
   const px = player.pos.x, pz = player.pos.z;
   const toMap = (x, z) => [(x - px) / range * S / 2 + S / 2, (z - pz) / range * S / 2 + S / 2];
   // ビル
-  mmCtx.fillStyle = 'rgba(0,180,220,0.5)';
+  mmCtx.fillStyle = 'rgba(255,150,80,0.45)';
   for (const b of buildingData) {
     if (Math.abs(b.x - px) > range || Math.abs(b.z - pz) > range) continue;
     const [mx, mz] = toMap(b.x, b.z);
@@ -708,7 +916,7 @@ function mulberry32(a) {
 const clock = new THREE.Clock();
 const dummyCar = new THREE.Object3D();
 let hudTick = 0;
-let gameMinutes = 22 * 60; // 22:00 スタート
+let gameMinutes = 18 * 60 + 30; // 18:30 マジックアワーからスタート
 
 function animate() {
   requestAnimationFrame(animate);
@@ -797,6 +1005,24 @@ function animate() {
     carMeshRef.setMatrixAt(i, dummyCar.matrix);
   }
   carMeshRef.instanceMatrix.needsUpdate = true;
+
+  // --- ライトトレイル ---
+  for (let i = 0; i < trails.length; i++) {
+    const tr = trails[i];
+    tr.pos += tr.speed * dt;
+    if (tr.pos > CITY.half + 120) tr.pos = -CITY.half - 120;
+    if (tr.pos < -CITY.half - 120) tr.pos = CITY.half + 120;
+    if (tr.axis === 'x') {
+      dummyCar.position.set(tr.pos, tr.alt, tr.lane);
+      dummyCar.rotation.set(0, Math.PI / 2, 0);
+    } else {
+      dummyCar.position.set(tr.lane, tr.alt, tr.pos);
+      dummyCar.rotation.set(0, 0, 0);
+    }
+    dummyCar.updateMatrix();
+    trailMeshRef.setMatrixAt(i, dummyCar.matrix);
+  }
+  trailMeshRef.instanceMatrix.needsUpdate = true;
 
   // --- タワー回転・パーティクル ---
   if (towerGroup) towerGroup.rotation.y = t * 0.03;

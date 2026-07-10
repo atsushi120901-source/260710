@@ -15,28 +15,28 @@
   #overlay {
     position: fixed; inset: 0; z-index: 20;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(ellipse at center, rgba(10,15,40,.92), rgba(0,0,8,.97));
+    background: radial-gradient(ellipse at center, rgba(52,26,18,.92), rgba(10,5,12,.97));
     color: #cfefff; cursor: pointer; transition: opacity .5s;
   }
   #overlay.hidden { opacity: 0; pointer-events: none; }
   #overlay h1 {
     font-size: clamp(36px, 7vw, 84px); letter-spacing: .18em; font-weight: 800;
-    background: linear-gradient(90deg, #00eaff, #ff3df2, #ffd24a);
+    background: linear-gradient(90deg, #ffb54a, #ff5f6d, #b06aff);
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    text-shadow: 0 0 40px rgba(0,234,255,.25);
+    text-shadow: 0 0 40px rgba(255,150,70,.3);
     animation: pulse 2.5s ease-in-out infinite;
   }
   @keyframes pulse { 0%,100%{ filter: brightness(1);} 50%{ filter: brightness(1.35);} }
-  #overlay .sub { margin-top: 10px; font-size: clamp(13px,2vw,18px); color: #7fd9ff; letter-spacing: .35em; }
-  #overlay .start { margin-top: 40px; font-size: 20px; padding: 14px 44px; border: 1px solid #00eaff;
-    border-radius: 4px; color: #00eaff; background: rgba(0,234,255,.06);
-    box-shadow: 0 0 24px rgba(0,234,255,.35), inset 0 0 12px rgba(0,234,255,.15);
+  #overlay .sub { margin-top: 10px; font-size: clamp(13px,2vw,18px); color: #ffc79a; letter-spacing: .35em; }
+  #overlay .start { margin-top: 40px; font-size: 20px; padding: 14px 44px; border: 1px solid #ffab4a;
+    border-radius: 4px; color: #ffcf9a; background: rgba(255,171,74,.08);
+    box-shadow: 0 0 24px rgba(255,171,74,.35), inset 0 0 12px rgba(255,171,74,.15);
     animation: blink 1.6s ease-in-out infinite; }
   @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.45;} }
   #overlay .controls {
     margin-top: 36px; display: grid; grid-template-columns: auto auto; gap: 7px 22px;
-    font-size: 14px; color: #9db8d6; background: rgba(6,12,30,.6);
-    padding: 18px 28px; border: 1px solid rgba(0,234,255,.25); border-radius: 8px;
+    font-size: 14px; color: #d8b394; background: rgba(30,14,10,.6);
+    padding: 18px 28px; border: 1px solid rgba(255,171,74,.3); border-radius: 8px;
     max-height: 40vh; overflow-y: auto;
   }
   #overlay .controls b { color: #ffd24a; font-weight: 600; text-align: right; }
@@ -49,29 +49,29 @@
     transform: translate(-50%,-50%);
   }
   #crosshair::before, #crosshair::after {
-    content: ''; position: absolute; background: rgba(0,234,255,.9);
-    box-shadow: 0 0 6px rgba(0,234,255,.8);
+    content: ''; position: absolute; background: rgba(255,200,130,.9);
+    box-shadow: 0 0 6px rgba(255,180,100,.8);
   }
   #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
   #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
 
   .panel {
     position: absolute; padding: 10px 16px; border-radius: 6px;
-    background: rgba(4,10,26,.65); border: 1px solid rgba(0,234,255,.35);
-    color: #bfe9ff; font-size: 13px; backdrop-filter: blur(3px);
-    text-shadow: 0 0 4px rgba(0,234,255,.5);
+    background: rgba(26,12,8,.65); border: 1px solid rgba(255,170,90,.4);
+    color: #ffe0bf; font-size: 13px; backdrop-filter: blur(3px);
+    text-shadow: 0 0 4px rgba(255,160,80,.5);
   }
   #status { left: 18px; top: 16px; line-height: 1.7; min-width: 210px; }
-  #status .label { color: #6fa7c8; }
+  #status .label { color: #c89a78; }
   #status .val { color: #ffd24a; float: right; font-variant-numeric: tabular-nums; }
   #mode-badge { display:inline-block; margin-top:4px; padding: 2px 10px; border-radius: 3px; font-weight: 700; letter-spacing:.1em;
-    background: rgba(0,234,255,.15); border: 1px solid #00eaff; color:#00eaff; }
+    background: rgba(255,171,74,.15); border: 1px solid #ffab4a; color:#ffab4a; }
   #mode-badge.fly { background: rgba(255,61,242,.15); border-color:#ff3df2; color:#ff9df8; }
 
-  #help { right: 18px; top: 16px; line-height: 1.8; font-size: 12px; color:#8fb6d4; }
+  #help { right: 18px; top: 16px; line-height: 1.8; font-size: 12px; color:#d8b090; }
   #help b { color:#ffd24a; }
 
-  #compass { left: 50%; top: 14px; transform: translateX(-50%); font-size: 15px; letter-spacing:.25em; color:#00eaff; font-weight:700; }
+  #compass { left: 50%; top: 14px; transform: translateX(-50%); font-size: 15px; letter-spacing:.25em; color:#ffb45e; font-weight:700; }
 
   #location {
     left: 50%; bottom: 60px; transform: translateX(-50%);
@@ -83,15 +83,15 @@
 
   #minimap {
     position: absolute; right: 18px; bottom: 18px; width: 168px; height: 168px;
-    border: 1px solid rgba(0,234,255,.4); border-radius: 6px;
-    background: rgba(4,10,26,.7); overflow: hidden;
+    border: 1px solid rgba(255,170,90,.4); border-radius: 6px;
+    background: rgba(26,12,8,.7); overflow: hidden;
   }
   #minimap canvas { width: 100%; height: 100%; }
 
   #toast {
     position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%);
     color: #cfefff; font-size: 14px; opacity: 0; transition: opacity .4s;
-    background: rgba(4,10,26,.7); padding: 8px 18px; border-radius: 20px;
+    background: rgba(26,12,8,.7); padding: 8px 18px; border-radius: 20px;
     border: 1px solid rgba(255,210,74,.5); white-space: nowrap;
   }
   #toast.show { opacity: 1; }
@@ -99,12 +99,12 @@
   /* ===== タッチ操作 UI ===== */
   #stick-base {
     position: fixed; display: none; width: 124px; height: 124px; border-radius: 50%;
-    border: 2px solid rgba(0,234,255,.5); background: rgba(0,234,255,.07);
+    border: 2px solid rgba(255,190,120,.5); background: rgba(255,190,120,.07);
     transform: translate(-50%,-50%); z-index: 15; pointer-events: none;
   }
   #stick-knob {
     position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
-    background: rgba(0,234,255,.35); border: 2px solid rgba(0,234,255,.85);
+    background: rgba(255,190,120,.35); border: 2px solid rgba(255,190,120,.85);
     transform: translate(-50%,-50%);
   }
   #touch-buttons {
@@ -113,17 +113,17 @@
   }
   #touch-buttons button {
     width: 64px; height: 64px; border-radius: 50%;
-    border: 1px solid rgba(0,234,255,.7); background: rgba(0,234,255,.12);
-    color: #aef; font-size: 15px; font-weight: 700;
+    border: 1px solid rgba(255,190,120,.7); background: rgba(255,190,120,.12);
+    color: #ffe0b0; font-size: 15px; font-weight: 700;
     pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
   }
-  #touch-buttons button:active { background: rgba(0,234,255,.4); }
+  #touch-buttons button:active { background: rgba(255,190,120,.4); }
   #btn-fly.on { border-color: #ff3df2; color: #ff9df8; background: rgba(255,61,242,.18); }
 
   #menu-btn {
     position: absolute; left: 18px; bottom: 18px; z-index: 15; display: none;
     padding: 10px 18px; border-radius: 6px; font-size: 13px;
-    border: 1px solid rgba(0,234,255,.5); background: rgba(4,10,26,.7); color: #9fdcff;
+    border: 1px solid rgba(255,170,90,.5); background: rgba(26,12,8,.7); color: #ffd9a8;
     pointer-events: auto; cursor: pointer;
   }
 
@@ -162,7 +162,7 @@
     <div><span class="label">座標</span><span class="val" id="st-pos">0, 0</span></div>
     <div><span class="label">高度</span><span class="val" id="st-alt">0 m</span></div>
     <div><span class="label">速度</span><span class="val" id="st-spd">0 km/h</span></div>
-    <div><span class="label">時刻</span><span class="val" id="st-time">22:00</span></div>
+    <div><span class="label">時刻</span><span class="val" id="st-time">18:30</span></div>
     <div id="mode-badge">徒歩モード</div>
   </div>
   <div class="panel" id="help">
