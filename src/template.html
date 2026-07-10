@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON CITY 2088 — 未来都市探索ゲーム</title>
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif; }
+  #app { width: 100%; height: 100%; }
+  canvas { display: block; touch-action: none; }
+
+  /* ===== スタート画面 ===== */
+  #overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10,15,40,.92), rgba(0,0,8,.97));
+    color: #cfefff; cursor: pointer; transition: opacity .5s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    font-size: clamp(36px, 7vw, 84px); letter-spacing: .18em; font-weight: 800;
+    background: linear-gradient(90deg, #00eaff, #ff3df2, #ffd24a);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 40px rgba(0,234,255,.25);
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{ filter: brightness(1);} 50%{ filter: brightness(1.35);} }
+  #overlay .sub { margin-top: 10px; font-size: clamp(13px,2vw,18px); color: #7fd9ff; letter-spacing: .35em; }
+  #overlay .start { margin-top: 40px; font-size: 20px; padding: 14px 44px; border: 1px solid #00eaff;
+    border-radius: 4px; color: #00eaff; background: rgba(0,234,255,.06);
+    box-shadow: 0 0 24px rgba(0,234,255,.35), inset 0 0 12px rgba(0,234,255,.15);
+    animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.45;} }
+  #overlay .controls {
+    margin-top: 36px; display: grid; grid-template-columns: auto auto; gap: 7px 22px;
+    font-size: 14px; color: #9db8d6; background: rgba(6,12,30,.6);
+    padding: 18px 28px; border: 1px solid rgba(0,234,255,.25); border-radius: 8px;
+    max-height: 40vh; overflow-y: auto;
+  }
+  #overlay .controls b { color: #ffd24a; font-weight: 600; text-align: right; }
+
+  /* ===== HUD ===== */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
+  #hud.active { display: block; }
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+    transform: translate(-50%,-50%);
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(0,234,255,.9);
+    box-shadow: 0 0 6px rgba(0,234,255,.8);
+  }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
+
+  .panel {
+    position: absolute; padding: 10px 16px; border-radius: 6px;
+    background: rgba(4,10,26,.65); border: 1px solid rgba(0,234,255,.35);
+    color: #bfe9ff; font-size: 13px; backdrop-filter: blur(3px);
+    text-shadow: 0 0 4px rgba(0,234,255,.5);
+  }
+  #status { left: 18px; top: 16px; line-height: 1.7; min-width: 210px; }
+  #status .label { color: #6fa7c8; }
+  #status .val { color: #ffd24a; float: right; font-variant-numeric: tabular-nums; }
+  #mode-badge { display:inline-block; margin-top:4px; padding: 2px 10px; border-radius: 3px; font-weight: 700; letter-spacing:.1em;
+    background: rgba(0,234,255,.15); border: 1px solid #00eaff; color:#00eaff; }
+  #mode-badge.fly { background: rgba(255,61,242,.15); border-color:#ff3df2; color:#ff9df8; }
+
+  #help { right: 18px; top: 16px; line-height: 1.8; font-size: 12px; color:#8fb6d4; }
+  #help b { color:#ffd24a; }
+
+  #compass { left: 50%; top: 14px; transform: translateX(-50%); font-size: 15px; letter-spacing:.25em; color:#00eaff; font-weight:700; }
+
+  #location {
+    left: 50%; bottom: 60px; transform: translateX(-50%);
+    font-size: 18px; letter-spacing: .3em; color: #ff9df8; font-weight: 700;
+    border-color: rgba(255,61,242,.4); opacity: 0; transition: opacity 1s;
+    white-space: nowrap;
+  }
+  #location.show { opacity: 1; }
+
+  #minimap {
+    position: absolute; right: 18px; bottom: 18px; width: 168px; height: 168px;
+    border: 1px solid rgba(0,234,255,.4); border-radius: 6px;
+    background: rgba(4,10,26,.7); overflow: hidden;
+  }
+  #minimap canvas { width: 100%; height: 100%; }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%);
+    color: #cfefff; font-size: 14px; opacity: 0; transition: opacity .4s;
+    background: rgba(4,10,26,.7); padding: 8px 18px; border-radius: 20px;
+    border: 1px solid rgba(255,210,74,.5); white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ===== タッチ操作 UI ===== */
+  #stick-base {
+    position: fixed; display: none; width: 124px; height: 124px; border-radius: 50%;
+    border: 2px solid rgba(0,234,255,.5); background: rgba(0,234,255,.07);
+    transform: translate(-50%,-50%); z-index: 15; pointer-events: none;
+  }
+  #stick-knob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
+    background: rgba(0,234,255,.35); border: 2px solid rgba(0,234,255,.85);
+    transform: translate(-50%,-50%);
+  }
+  #touch-buttons {
+    position: absolute; right: 20px; bottom: 200px; z-index: 15;
+    display: none; flex-direction: column; gap: 12px;
+  }
+  #touch-buttons button {
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 1px solid rgba(0,234,255,.7); background: rgba(0,234,255,.12);
+    color: #aef; font-size: 15px; font-weight: 700;
+    pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #touch-buttons button:active { background: rgba(0,234,255,.4); }
+  #btn-fly.on { border-color: #ff3df2; color: #ff9df8; background: rgba(255,61,242,.18); }
+
+  #menu-btn {
+    position: absolute; left: 18px; bottom: 18px; z-index: 15; display: none;
+    padding: 10px 18px; border-radius: 6px; font-size: 13px;
+    border: 1px solid rgba(0,234,255,.5); background: rgba(4,10,26,.7); color: #9fdcff;
+    pointer-events: auto; cursor: pointer;
+  }
+
+  /* 狭い画面ではパネルが重ならないよう整理 */
+  @media (max-width: 700px) {
+    #help { display: none; }
+    #status { min-width: 150px; font-size: 11px; padding: 8px 12px; }
+    #minimap { width: 120px; height: 120px; }
+    #touch-buttons { bottom: 155px; }
+    #compass { top: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="overlay">
+  <h1>NEON CITY 2088</h1>
+  <div class="sub">OPEN WORLD EXPLORATION</div>
+  <div class="start">タップ / クリックして開始</div>
+  <div class="controls">
+    <b>W A S D</b><span>移動</span>
+    <b>マウス / ドラッグ</b><span>視点操作</span>
+    <b>Shift</b><span>ダッシュ</span>
+    <b>Space</b><span>ジャンプ / 上昇（飛行時）</span>
+    <b>F</b><span>飛行モード切替</span>
+    <b>C</b><span>下降（飛行時）</span>
+    <b>Esc</b><span>ポーズ</span>
+    <b>スマホ</b><span>左半分:移動スティック ／ 右半分:視点</span>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div class="panel" id="status">
+    <div><span class="label">座標</span><span class="val" id="st-pos">0, 0</span></div>
+    <div><span class="label">高度</span><span class="val" id="st-alt">0 m</span></div>
+    <div><span class="label">速度</span><span class="val" id="st-spd">0 km/h</span></div>
+    <div><span class="label">時刻</span><span class="val" id="st-time">22:00</span></div>
+    <div id="mode-badge">徒歩モード</div>
+  </div>
+  <div class="panel" id="help">
+    <b>WASD</b> 移動 ／ <b>Shift</b> ダッシュ<br>
+    <b>Space</b> ジャンプ・上昇 ／ <b>F</b> 飛行切替
+  </div>
+  <div class="panel" id="compass">N</div>
+  <div class="panel" id="location">セントラル・プラザ</div>
+  <div id="minimap"><canvas id="minimap-canvas" width="336" height="336"></canvas></div>
+  <div id="toast"></div>
+  <div id="touch-buttons">
+    <button id="btn-fly">FLY</button>
+    <button id="btn-jump">▲</button>
+    <button id="btn-down">▼</button>
+  </div>
+  <button id="menu-btn">✕ メニュー</button>
+</div>
+
+<div id="stick-base"><div id="stick-knob"></div></div>
+
+<!-- GAME_BUNDLE -->
+</body>
+</html>
